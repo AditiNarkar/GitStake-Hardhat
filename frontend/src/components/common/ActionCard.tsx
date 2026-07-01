@@ -14,7 +14,7 @@ export function ActionCard({
   return (
     <section className="action-card">
       <h3>{title}</h3>
-      <p>{description}</p>
+      <div className="h-fit">{description}</div>
       <div className="action-card__body">{children}</div>
     </section>
   );

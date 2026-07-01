@@ -47,6 +47,21 @@ import type {
   WalletSession,
 } from "../types/blockchain";
 
+export type StatusTone = "success" | "error" | "info";
+export type StatusSection =
+  | "workspace"
+  | "network"
+  | "funding"
+  | "issueLifecycle"
+  | "claims"
+  | "inspector"
+  | "board";
+
+export interface SectionStatus {
+  tone: StatusTone;
+  message: string;
+}
+
 export function useGitStake() {
   const defaultChain = getDefaultChainConfig();
   const [session, setSession] = useState<WalletSession | null>(null);
@@ -54,10 +69,15 @@ export function useGitStake() {
   const [account, setAccount] = useState<AccountSnapshot>(emptyAccountSnapshot);
   const [issue, setIssue] = useState<IssueSnapshot>(emptyIssueSnapshot);
   const [bounties, setBounties] = useState<BountySummary[]>([]);
-  const [status, setStatus] = useState(
-    "Connect your wallet, switch to Hardhat Local, and deploy contracts to localhost for a full loop.",
-  );
   const [busy, setBusy] = useState(false);
+  const [sectionStatus, setSectionStatus] = useState<
+    Partial<Record<StatusSection, SectionStatus>>
+  >({
+    workspace: {
+      tone: "info",
+      message: "Connect your wallet to begin.",
+    },
+  });
 
   const [issueLookup, setIssueLookup] =
     useState<IssueLookup>(defaultIssueLookup);
@@ -72,6 +92,17 @@ export function useGitStake() {
   const activeChain = getChainConfig(session?.chainId ?? selectedChainId);
   const targetChain = getChainConfig(selectedChainId);
   const contractsReady = getContractsReady(session?.chainId ?? selectedChainId);
+
+  function updateSectionStatus(
+    section: StatusSection,
+    tone: StatusTone,
+    message: string,
+  ) {
+    setSectionStatus((current) => ({
+      ...current,
+      [section]: { tone, message },
+    }));
+  }
 
   useEffect(() => {
     if (!session) {
@@ -108,7 +139,7 @@ export function useGitStake() {
         setBounties(snapshot.bounties);
       } catch (error) {
         if (!cancelled) {
-          setStatus(getErrorMessage(error));
+          updateSectionStatus("inspector", "error", getErrorMessage(error));
         }
       }
     })();
@@ -131,13 +162,15 @@ export function useGitStake() {
 
         setSession(restoredSession);
         setSelectedChainId(restoredSession.chainId);
-        setStatus(
+        updateSectionStatus(
+          "workspace",
+          "success",
           `Restored ${shortAddress(restoredSession.address)} on ${getChainConfig(restoredSession.chainId)?.label ?? "unknown network"}.`,
         );
       } catch (error) {
         if (!cancelled) {
           clearStoredWalletPreference();
-          setStatus(getErrorMessage(error));
+          updateSectionStatus("workspace", "error", getErrorMessage(error));
         }
       }
     })();
@@ -160,7 +193,11 @@ export function useGitStake() {
           setAccount(emptyAccountSnapshot);
           setIssue(emptyIssueSnapshot);
           setBounties([]);
-          setStatus("Wallet disconnected from the browser. Reconnect to continue.");
+          updateSectionStatus(
+            "workspace",
+            "error",
+            "Wallet disconnected from the browser. Reconnect to continue.",
+          );
           return;
         }
 
@@ -174,11 +211,13 @@ export function useGitStake() {
 
             setSession(nextSession);
             setSelectedChainId(nextSession.chainId);
-            setStatus(
+            updateSectionStatus(
+              "workspace",
+              "success",
               `Wallet changed to ${shortAddress(nextSession.address)} on ${getChainConfig(nextSession.chainId)?.label ?? "unknown network"}.`,
             );
           } catch (error) {
-            setStatus(getErrorMessage(error));
+            updateSectionStatus("workspace", "error", getErrorMessage(error));
           }
         })();
       },
@@ -198,11 +237,13 @@ export function useGitStake() {
             }
 
             setSession(nextSession);
-            setStatus(
+            updateSectionStatus(
+              "network",
+              "success",
               `Network changed to ${getChainConfig(nextSession.chainId)?.label ?? "chain " + nextSession.chainId}.`,
             );
           } catch (error) {
-            setStatus(getErrorMessage(error));
+            updateSectionStatus("network", "error", getErrorMessage(error));
           }
         })();
       },
@@ -212,15 +253,20 @@ export function useGitStake() {
         setAccount(emptyAccountSnapshot);
         setIssue(emptyIssueSnapshot);
         setBounties([]);
-        setStatus("Wallet disconnected. Reconnect to continue.");
+        updateSectionStatus(
+          "workspace",
+          "error",
+          "Wallet disconnected. Reconnect to continue.",
+        );
       },
     });
 
     return unsubscribe;
   }, [session]);
 
-  async function refresh() {
+  async function refresh(section: StatusSection, successMessage?: string) {
     if (!session) {
+      updateSectionStatus(section, "error", "Connect your wallet first.");
       return;
     }
 
@@ -233,24 +279,29 @@ export function useGitStake() {
       setAccount(snapshot.account);
       setIssue(snapshot.issue);
       setBounties(snapshot.bounties);
+      if (successMessage) {
+        updateSectionStatus(section, "success", successMessage);
+      }
     } catch (error) {
-      setStatus(getErrorMessage(error));
+      updateSectionStatus(section, "error", getErrorMessage(error));
     }
   }
 
   async function handleConnect() {
     setBusy(true);
-    setStatus("Requesting wallet connection...");
+    updateSectionStatus("workspace", "info", "Requesting wallet connection...");
 
     try {
       const nextSession = await connectWallet();
       setSession(nextSession);
       setSelectedChainId(nextSession.chainId);
-      setStatus(
+      updateSectionStatus(
+        "workspace",
+        "success",
         `Connected ${shortAddress(nextSession.address)} on ${getChainConfig(nextSession.chainId)?.label ?? "unknown network"}.`,
       );
     } catch (error) {
-      setStatus(getErrorMessage(error));
+      updateSectionStatus("workspace", "error", getErrorMessage(error));
     } finally {
       setBusy(false);
     }
@@ -262,6 +313,11 @@ export function useGitStake() {
     }
 
     setBusy(true);
+    updateSectionStatus(
+      "network",
+      "info",
+      `Switching to ${targetChain.label}...`,
+    );
 
     try {
       await switchOrAddChain(targetChain);
@@ -273,20 +329,21 @@ export function useGitStake() {
 
       setSession(nextSession);
       setSelectedChainId(nextSession.chainId);
-      setStatus(`Switched to ${targetChain.label}.`);
+      updateSectionStatus("network", "success", `Switched to ${targetChain.label}.`);
     } catch (error) {
-      setStatus(getErrorMessage(error));
+      updateSectionStatus("network", "error", getErrorMessage(error));
     } finally {
       setBusy(false);
     }
   }
 
   async function runAction(
+    section: StatusSection,
     message: string,
     action: (currentSession: WalletSession) => Promise<void>,
   ) {
     if (!session) {
-      setStatus("Connect your wallet first.");
+      updateSectionStatus(section, "error", "Connect your wallet first.");
       return;
     }
 
@@ -294,10 +351,17 @@ export function useGitStake() {
 
     try {
       await action(session);
-      await refresh();
-      setStatus(message);
+      const snapshot = await loadSnapshots(
+        session,
+        issueLookup.repoId,
+        issueLookup.issueId,
+      );
+      setAccount(snapshot.account);
+      setIssue(snapshot.issue);
+      setBounties(snapshot.bounties);
+      updateSectionStatus(section, "success", message);
     } catch (error) {
-      setStatus(getErrorMessage(error));
+      updateSectionStatus(section, "error", getErrorMessage(error));
     } finally {
       setBusy(false);
     }
@@ -308,7 +372,7 @@ export function useGitStake() {
     account,
     issue,
     bounties,
-    status,
+    sectionStatus,
     busy,
     issueLookup,
     mintForm,
@@ -330,15 +394,15 @@ export function useGitStake() {
     handleSwitchNetwork,
     refresh,
     approve: () =>
-      runAction("Approval confirmed.", (current) =>
+      runAction("funding", "Approval confirmed.", (current) =>
         approveToken(current, approveAmount),
       ),
     mint: () =>
-      runAction("Minted GST successfully.", (current) =>
+      runAction("funding", "Minted GST successfully.", (current) =>
         mintToken(current, mintForm.to, mintForm.amount),
       ),
     createIssue: () =>
-      runAction("Issue created.", (current) =>
+      runAction("issueLifecycle", "Issue created.", (current) =>
         createIssue(
           current,
           createForm.repoId,
@@ -347,7 +411,7 @@ export function useGitStake() {
         ),
       ),
     stake: () =>
-      runAction("Stake submitted.", (current) =>
+      runAction("issueLifecycle", "Stake submitted.", (current) =>
         stakeOnIssue(
           current,
           stakeForm.repoId,
@@ -357,7 +421,7 @@ export function useGitStake() {
         ),
       ),
     solve: () =>
-      runAction("Issue marked as solved.", (current) =>
+      runAction("issueLifecycle", "Issue marked as solved.", (current) =>
         markSolved(
           current,
           solveForm.repoId,
@@ -365,8 +429,8 @@ export function useGitStake() {
           solveForm.winningIndex,
         ),
       ),
-    claimReward: () => runAction("Reward claimed.", claimReward),
-    claimRefund: () => runAction("Refund claimed.", claimRefund),
+    claimReward: () => runAction("claims", "Reward claimed.", claimReward),
+    claimRefund: () => runAction("claims", "Refund claimed.", claimRefund),
   };
 }
 

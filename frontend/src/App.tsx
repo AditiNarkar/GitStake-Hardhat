@@ -1,4 +1,5 @@
 import "./App.css";
+import { StatusNotice } from "./components/common/StatusNotice";
 import { AccountStats } from "./components/layout/AccountStats";
 import { HeroSection } from "./components/layout/HeroSection";
 import { NetworkPanel } from "./components/layout/NetworkPanel";
@@ -17,7 +18,7 @@ function App() {
     account,
     issue,
     bounties,
-    status,
+    sectionStatus,
     busy,
     issueLookup,
     mintForm,
@@ -54,8 +55,7 @@ function App() {
     <main className="app-shell">
       <section className="topbar">
         <div>
-          <p className="eyebrow">GitStake Console</p>
-          <h2 className="topbar__title">Wallet-connected bounty operations</h2>
+          <h2 className="topbar__title">Wallet connection</h2>
         </div>
         <div className="topbar__badge">
           <span className={`status-chip ${session ? "status-chip--solved" : "status-chip--open"}`}>
@@ -70,7 +70,9 @@ function App() {
           busy={busy}
           onConnect={() => void handleConnect()}
           onSwitchNetwork={() => void handleSwitchNetwork()}
-          onRefresh={() => void refresh()}
+          onRefresh={() =>
+            void refresh("workspace", "Workspace data refreshed successfully.")
+          }
         />
 
         <WalletSummary
@@ -80,17 +82,20 @@ function App() {
         />
       </section>
 
+      <StatusNotice status={sectionStatus.workspace} />
+
       <NetworkPanel
         selectedChainId={selectedChainId}
-        status={status}
         onSelect={setSelectedChainId}
       />
+
+      <StatusNotice status={sectionStatus.network} />
 
       <section className="section-block">
         <div className="section-heading">
           <div>
-            <p className="eyebrow">Portfolio snapshot</p>
-            <h2>Account balances and claims exposure</h2>
+            <p className="eyebrow">Portfolio</p>
+            <h2>Account balances</h2>
           </div>
         </div>
         <AccountStats account={account} />
@@ -100,7 +105,7 @@ function App() {
         <div className="section-heading">
           <div>
             <p className="eyebrow">Funding actions</p>
-            <h2>Prepare balances and approvals before opening a bounty</h2>
+            <h2>Prepare balances and approvals</h2>
           </div>
         </div>
         <PrimaryActions
@@ -113,13 +118,14 @@ function App() {
           onMint={() => void mint()}
           onApprove={() => void approve()}
         />
+        <StatusNotice status={sectionStatus.funding} />
       </section>
 
       <section className="section-block">
         <div className="section-heading">
           <div>
             <p className="eyebrow">Issue lifecycle</p>
-            <h2>Create, back, and resolve issues from a single flow</h2>
+            <h2>Create, back, and resolve issues</h2>
           </div>
         </div>
         <IssueActions
@@ -135,6 +141,7 @@ function App() {
           onStake={() => void stake()}
           onSolve={() => void solve()}
         />
+        <StatusNotice status={sectionStatus.issueLifecycle} />
       </section>
 
       <section className="section-block">
@@ -150,24 +157,35 @@ function App() {
           onClaimReward={() => void claimReward()}
           onClaimRefund={() => void claimRefund()}
         />
+        <StatusNotice status={sectionStatus.claims} />
       </section>
 
-      <IssueInspector
-        session={session}
-        busy={busy}
-        issueLookup={issueLookup}
-        issue={issue}
-        onIssueLookupChange={setIssueLookup}
-        onRefresh={() => void refresh()}
-      />
+      <section className="section-stack">
+        <IssueInspector
+          session={session}
+          busy={busy}
+          issueLookup={issueLookup}
+          issue={issue}
+          onIssueLookupChange={setIssueLookup}
+          onRefresh={() =>
+            void refresh("inspector", "Issue snapshot loaded successfully.")
+          }
+        />
+        <StatusNotice status={sectionStatus.inspector} />
+      </section>
 
-      <BountyBoard
-        session={session}
-        busy={busy}
-        bounties={bounties}
-        onRefresh={() => void refresh()}
-        onInspect={(repoId, issueId) => setIssueLookup({ repoId, issueId })}
-      />
+      <section className="section-stack">
+        <BountyBoard
+          session={session}
+          busy={busy}
+          bounties={bounties}
+          onRefresh={() =>
+            void refresh("board", "Bounty board refreshed successfully.")
+          }
+          onInspect={(repoId, issueId) => setIssueLookup({ repoId, issueId })}
+        />
+        <StatusNotice status={sectionStatus.board} />
+      </section>
     </main>
   );
 }

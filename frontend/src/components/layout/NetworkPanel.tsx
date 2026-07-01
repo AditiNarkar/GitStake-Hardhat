@@ -3,24 +3,18 @@ import { shortAddress } from "../../lib/blockchain/format";
 
 interface NetworkPanelProps {
   selectedChainId: number;
-  status: string;
   onSelect: (chainId: number) => void;
 }
 
-export function NetworkPanel({
-  selectedChainId,
-  status,
-  onSelect,
-}: NetworkPanelProps) {
+export function NetworkPanel({ selectedChainId, onSelect }: NetworkPanelProps) {
   return (
     <section className="panel">
       <div className="panel__header">
         <div>
-          <p className="eyebrow">Network routing</p>
-          <h2>Route transactions with clear deployment visibility</h2>
+          <p className="eyebrow">Network Configuration</p>
+          <h2>Target chain</h2>
           <p className="panel__subcopy">
-            Target local testing now, while keeping public environments ready
-            for later rollout and verification.
+            Select the chain you want the wallet and contract calls to use.
           </p>
         </div>
         <div className="network-pills">
@@ -35,11 +29,6 @@ export function NetworkPanel({
             </button>
           ))}
         </div>
-      </div>
-
-      <div className="status-banner">
-        <span className="status-banner__label">Live status</span>
-        <p className="status">{status}</p>
       </div>
 
       <div className="address-grid">
